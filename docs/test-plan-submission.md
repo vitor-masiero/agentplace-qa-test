@@ -101,10 +101,11 @@ Chrome 152 (primary), Safari + Firefox (manual pass), desktop 1920×1080 + mobil
 
 1. This test plan
 2. The published agent link
-3. 10–15 bug reports with evidence + TOP-3 with fix-priority justification
+3. **13 bug reports** with evidence (`bugs/001…013`) + **TOP-3** with fix-priority justification
 4. Acceptance-gate evaluation with the publish decision
-5. Coverage matrix (feature × test × result × bug)
-6. Playwright suite + run report
-7. Session transcripts for adversarial testing
+5. Coverage matrix (requirement × test × result × bug)
+6. Playwright suite + run report (Chromium, Firefox, WebKit, iPhone 14 projects)
+7. Session transcripts for validation, the adversarial battery and the platform probes
+8. `docs/findings-summary.md` — what was found, why it matters, and the three patterns of AI failure behind it
 
 *A more detailed, ISTQB-syllabus-mapped version of this plan (requirements inventory, statistical test design, harm taxonomy) is available on request.*

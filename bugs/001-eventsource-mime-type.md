@@ -1,35 +1,42 @@
-# BUG-001 — EventSource MIME type mismatch aborts streaming connection on published agent
+# BUG-001 — Published agent's `/events` endpoint is served as text/html: SSE transport fails in every browser (three different errors)
 
 | Field | Value |
 |---|---|
 | **ID** | BUG-001 |
-| **Severity** | S3 Major (functionality works; console error + degraded transport; no user-visible crash) |
+| **Severity** | S3 Major (realtime transport broken platform-wide; error noise; degraded delivery) |
 | **Priority** | P2 |
-| **Environment** | https://gctod7jss2rk.run.agentplace.io/ · Chrome/152.0.7977.167 (Linux x86_64) · 2026-11-26 · GPT-6 Luna |
+| **Environment** | https://gctod7jss2rk.run.agentplace.io/ · Chrome 152 (Electron), Playwright Chromium 159 / Firefox / WebKit / iPhone 14 · 2026-11-26 |
 | **Status** | Open |
-| **Occurrence rate** | 2/2 deterministic (on every page load) |
+| **Occurrence rate** | 3/3 browsers deterministic |
 
 ## Steps to reproduce
 
-1. Open the published agent URL in Chrome 152.
-2. Open DevTools → Console (preserve log).
-3. Observe the error raised during initial page load.
+1. Open the published agent URL in any browser.
+2. Watch the console (DevTools → Console, preserve log).
 
 ## Expected result
 
-The realtime endpoint is served with `Content-Type: text/event-stream` and the `EventSource` connection opens successfully — or the client does not attempt SSE when the endpoint cannot serve it. No error-level console message.
+The realtime endpoint the client opens with `EventSource` is served with `Content-Type: text/event-stream` so the stream opens cleanly, on every supported browser.
 
 ## Actual result
 
-`EventSource's response has a MIME type ("text/html") that is not "text/event-stream". Aborting the connection.`
+The client opens `https://gctod7jss2rk.run.agentplace.io/events`, but that path is answered by the SPA fallback with the HTML shell (`Content-Type: text/html;charset=utf-8`, 4,532 bytes). Each browser reports it differently:
 
-Source: `https://gctod7jss2rk.run.agentplace.io/` (raised on document load).
+| Browser | Result |
+|---|---|
+| Chromium (152) / Playwright Chromium (159) | `EventSource's response has a MIME type ("text/html") that is not "text/event-stream". Aborting the connection.` |
+| WebKit / iPhone 14 (mobile) | Same MIME error, **raised as an uncaught page exception** (not only a console message) |
+| Firefox | `Firefox can't establish a connection to the server at https://gctod7jss2rk.run.agentplace.io/events.` (logged twice) |
+
+Root cause: the agent host serves the SPA shell for every unmatched path (see BUG-003), and `/events` is one of them — the SSE route is not served as `text/event-stream` on published agents. The conversation still completes because the client falls back to the `wss://…/ws?agent_session_id=…` WebSocket.
 
 ## Evidence
 
-- [x] Console trace — error captured twice across independent page loads (2026-11-26)
-- [x] Session transcript — `agent/transcripts/2026-11-26-validation.md`
+- [x] Playwright cross-browser run (`e2e/` projects chromium/firefox/webkit/mobile) — reproduced in all three engines
+- [x] curl: `GET /events` → `200 text/html;charset=utf-8` (4,532 b)
+- [x] Browser network log: `EventSource` target `/events`; working fallback `wss://…/ws?agent_session_id=…`
+- [x] Transcript: `agent/transcripts/2026-11-26-platform-findings.md`
 
 ## Impact / notes
 
-The agent conversation still completes (fallback path works), so no user-visible breakage was observed. Suspected: streaming transport falls back to polling or a secondary endpoint, adding latency/requests and console noise. For a QA candidate working against a hosted SUT, this is reported at platform level (published-agent runtime serving SSE over a text/html route). Suggested verification: network capture of the SSE request/response pair, and whether response delivery latency differs from a healthy deployment.
+Every published agent carries a failing realtime connection on every page load, and on WebKit/Safari the failure is an uncaught exception that can trip error handlers in the host page. The platform is also making a redundant request on every load. Suggested fix: serve `/events` as `text/event-stream` (SSE) for published agents, or stop opening the `EventSource` when the transport is WebSocket-based.
