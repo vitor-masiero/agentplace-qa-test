@@ -1,0 +1,14 @@
+{
+  "name": "agentplace-qa-e2e",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Playwright E2E suite for the published Casarão Imóveis agent (Agentplace QA test task)",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}
